@@ -1548,7 +1548,7 @@ p{margin:0;font-size:12px;color:#8593c7}
         const ls = await ghFetch(gh, `/contents/data?ref=${encodeURIComponent(gh.branch)}`, { cache: "no-store" });
         if (ls.status === 401) return { ok: false, msg: "GitHub 金鑰無效或已過期，請到「匯入・設定」重新設定" };
         if (ls.ok) {
-          const f = (await ls.json()).find((x) => x.name === "imports.json");
+          const f = (await ls.clone().json()).find((x) => x.name === "imports.json");
           if (f) {
             sha = f.sha;
             const raw = await ghFetch(gh, `/contents/data/imports.json?ref=${encodeURIComponent(gh.branch)}`,
@@ -1556,11 +1556,31 @@ p{margin:0;font-size:12px;color:#8593c7}
             if (raw.ok) { try { remote = await raw.json(); } catch (e) { remote = {}; } }
           }
         }
+        // 卡片效果另外放在 data/detail.json（約 3MB，網站先載價格、效果之後再補，打開比較快）
+        let dsha = null, dremote = {};
+        const df = ls.ok ? (await ls.clone().json()).find((x) => x.name === "detail.json") : null;
+        if (df) {
+          dsha = df.sha;
+          const raw = await ghFetch(gh, `/contents/data/detail.json?ref=${encodeURIComponent(gh.branch)}`,
+            { headers: { Accept: "application/vnd.github.raw+json" }, cache: "no-store" });
+          if (raw.ok) { try { dremote = await raw.json(); } catch (e) { dremote = {}; } }
+        }
+        if (dremote.detail) remote.detail = remote.detail ? mergeImportSets({ detail: dremote.detail }, { detail: remote.detail }).detail : dremote.detail;
         // 2. 合併後寫回
         const merged = mergeImportSets(remote, imports, replaceShop);
+        const detailPart = merged.detail ? { detail: merged.detail } : null;
+        const mainPart = { ...merged };
+        delete mainPart.detail;
+        if (detailPart && JSON.stringify(detailPart) !== JSON.stringify(dremote)) {
+          const dbody = { message: `同步卡片效果 ${new Date().toLocaleString("zh-TW", { hour12: false })}`, content: toBase64(JSON.stringify(detailPart)), branch: gh.branch };
+          if (dsha) dbody.sha = dsha;
+          const dput = await ghFetch(gh, "/contents/data/detail.json", { method: "PUT", body: JSON.stringify(dbody) });
+          if (dput.status === 409 || dput.status === 422) continue;
+          if (!dput.ok) return { ok: false, msg: `卡片效果同步失敗（GitHub 回應 ${dput.status}）` };
+        }
         const body = {
           message: `同步匯入價格 ${new Date().toLocaleString("zh-TW", { hour12: false })}`,
-          content: toBase64(JSON.stringify(merged)),
+          content: toBase64(JSON.stringify(mainPart)),
           branch: gh.branch,
         };
         if (sha) body.sha = sha;
@@ -1631,8 +1651,19 @@ p{margin:0;font-size:12px;color:#8593c7}
   async function loadRemoteImports() {
     try {
       const r = await fetch("data/imports.json", { cache: "no-cache" });
-      if (r.ok) remoteImports = await r.json();
+      if (r.ok) remoteImports = (await r.json()) || {};
     } catch (e) { /* 還沒有共用資料 */ }
+  }
+  // 卡片效果（data/detail.json）比較大，畫面先出來再在背景補上
+  async function loadRemoteDetail() {
+    try {
+      const r = await fetch("data/detail.json", { cache: "no-cache" });
+      if (!r.ok) return false;
+      const d = await r.json();
+      if (!d || !d.detail) return false;
+      remoteImports.detail = remoteImports.detail ? mergeImportSets({ detail: d.detail }, { detail: remoteImports.detail }).detail : d.detail;
+      return true;
+    } catch (e) { return false; }
   }
 
   /* ======================= 設定畫面 ======================= */
@@ -2002,6 +2033,10 @@ p{margin:0;font-size:12px;color:#8593c7}
   /* ======================= 啟動 ======================= */
   let importsReady = Promise.resolve();
   async function init() {
+    // 載入過程中出錯：把原因顯示在標題下面（不然只會一直停在「載入中…」）
+    const showErr = (msg) => { const st = $("#dataStamp"); if (st && /載入中|下載價格資料中/.test(st.textContent)) st.textContent = "載入失敗：" + msg + "（請關掉重開）"; };
+    window.addEventListener("error", (e) => showErr(e.message || "未知錯誤"));
+    window.addEventListener("unhandledrejection", (e) => showErr((e.reason && e.reason.message) || String(e.reason)));
     applyAdminMode();
     importsReady = loadLocalImports();
     bindEvents();
@@ -2013,19 +2048,37 @@ p{margin:0;font-size:12px;color:#8593c7}
       if (location.hash === "#admin") { applyAdminMode(); renderSettings(); switchView("settings"); }
     });
     if (location.hash === "#import") startImportMode();
-    await Promise.all([importsReady, loadRemoteImports()]);
+    // 手機有時候瀏覽器內部資料庫會卡住、或網路很慢：最多等一下就先往下走，不要一直停在「載入中…」
+    const within = (p, ms) => Promise.race([p.catch(() => {}), new Promise((r) => setTimeout(r, ms))]);
+    $("#dataStamp").textContent = "下載價格資料中…";
+    await Promise.all([within(importsReady, 5000), within(loadRemoteImports(), 45000)]);
     try {
       // 舊的伺服器抓價資料（目前遊々亭擋伺服器連線，通常是空的）
       const r = await fetch("data/cards.json", { cache: "no-cache" });
       if (r.ok) DATA = await r.json();
     } catch (e) { /* 沒有也沒關係 */ }
-    try {
-      // Hobby Station 商品頁網址備份（被 UPTCG 價格蓋掉的卡，連結還是指回 Hobby Station 商品頁）
-      const r = await fetch("data/hs-links.json", { cache: "no-cache" });
-      if (r.ok) HS_LINKS = (await r.json()) || {};
-    } catch (e) { /* 沒有也沒關係 */ }
     DATA.sets = DATA.sets || {};
-    refreshAll();
+    // 畫面出來之後，背景補上卡片效果，再重畫一次
+    setTimeout(async () => {
+      const loadLinks = (async () => {
+        try {
+          // Hobby Station 商品頁網址備份（被 UPTCG 價格蓋掉的卡，連結還是指回 Hobby Station 商品頁）
+          const r = await fetch("data/hs-links.json", { cache: "no-cache" });
+          if (r.ok) { HS_LINKS = (await r.json()) || {}; return true; }
+        } catch (e) { /* 沒有也沒關係 */ }
+        return false;
+      })();
+      const [a, b] = await Promise.all([loadRemoteDetail(), loadLinks]);
+      if (a || b) { try { refreshAll(); } catch (e) {} }
+    }, 50);
+    try {
+      refreshAll();
+    } catch (e) {
+      // 出錯時把原因寫出來，方便回報
+      $("#dataStamp").textContent = "載入失敗：" + (e && e.message ? e.message : e);
+      $("#notice").hidden = false;
+      $("#notice").textContent = "資料載入時出錯了。請把網頁關掉重開；如果還是一樣，請截圖這段文字回報：" + (e && e.stack ? String(e.stack).split("\n").slice(0, 3).join(" / ") : e);
+    }
   }
 
   function renderStamp() {
