@@ -934,3 +934,6 @@ body.admin .viewer-only { display: none !important; }
 /* 找卡：結果數量＋一鍵大全 */
 .result-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .result-bar .result-info { margin: 10px 2px 6px; }
+
+/* 系列選單排列順序切換 */
+.filters .set-order { flex: 0 0 auto; align-self: stretch; white-space: nowrap; }

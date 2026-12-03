@@ -566,10 +566,22 @@
 
   function fillFilters() {
     const fSet = $("#fSet");
+    const keep = fSet.value;
     fSet.length = 1;
-    // 照作品分（官方分類），依作品名排序
-    const list = Object.entries(TITLE_NAMES).sort((x, y) => x[1].localeCompare(y[1], "ja"));
+    // 照作品分（官方分類），依發售順序排（作品最早的卡盒編號：UA01BT → UA02BT…；只有 EX 盒的排在後面）
+    const first = {};
+    for (const c of CARDS) {
+      const m = c.num.match(/^(UA|EX)(\d+)(BT|ST)\//);
+      if (!m) continue;
+      const v = (m[1] === "UA" ? 0 : 1000) + +m[2];
+      if (first[c.title] == null || v < first[c.title]) first[c.title] = v;
+    }
+    const newest = store.get("ua.setOrder", "new") !== "old"; // 預設最新的在上面
+    const list = Object.entries(TITLE_NAMES).sort((x, y) => ((first[x[0]] ?? 9999) - (first[y[0]] ?? 9999)) * (newest ? -1 : 1) || x[1].localeCompare(y[1], "ja"));
     for (const [code, name] of list) fSet.append(el("option", { value: code, text: name }));
+    if (keep && TITLE_NAMES[keep]) fSet.value = keep;
+    const ob = $("#fSetOrder");
+    if (ob) { ob.textContent = newest ? "最新在上" : "最舊在上"; ob.title = "系列選單的排列順序（點一下切換）"; }
     // 只有星星、沒有稀有度的（只在其他店出現的卡）不列進選單
     const rars = [...new Set(CARDS.map((c) => c.rar).filter((r) => r && !/^[★☆]+$/.test(r)))].sort((a, b) =>
       a.replace(/[★☆]/g, "") === b.replace(/[★☆]/g, "") ? starsOf(a) - starsOf(b) : a < b ? -1 : 1);
@@ -2010,6 +2022,10 @@ p{margin:0;font-size:12px;color:#8593c7}
     if (!store.get(LS.help, false) && location.hash !== "#import") $("#helpHint").hidden = false;
     $("#ghSave").addEventListener("click", saveGitHub);
     $("#btnFullSet").addEventListener("click", addFullSet);
+    $("#fSetOrder").addEventListener("click", () => {
+      store.set("ua.setOrder", store.get("ua.setOrder", "new") === "old" ? "new" : "old");
+      fillFilters();
+    });
     $("#ghSync").addEventListener("click", async () => {
       $("#ghState").textContent = "同步中…";
       const r = await syncToGitHub();
