@@ -592,10 +592,19 @@
       const key = c.title + "|" + g;
       (packCnt[key] = packCnt[key] || {})[pk] = (packCnt[key][pk] || 0) + 1;
     }
-    const genLabel = (code, g) => {
+    // 這一彈主要來自哪種卡盒：PC01BT…＝閃卡包、UA04NC…＝書卡（NEW CARD SELECTION），其他是一般補充包
+    const genKind = (code, g) => {
       const pc = packCnt[code + "|" + g] || {};
       const main = Object.keys(pc).sort((a, b) => pc[b] - pc[a])[0] || "";
-      return /^PC\d+/.test(main) ? "閃卡包（プレシャスブースターパック）" : `Vol.${g}`;
+      return /^PC\d+/.test(main) ? "pc" : /^UA\d+NC$/.test(main) ? "nc" : "";
+    };
+    // Vol. 編號只數一般補充包（書卡、閃卡包不佔編號）：BLEACH 的 BLC-4 才是 Vol.3
+    const genLabel = (code, g) => {
+      const k = genKind(code, g);
+      if (k === "pc") return "閃卡包（プレシャスブースターパック）";
+      if (k === "nc") return "書卡（NEW CARD SELECTION）";
+      const regular = [...(gens[code] || [])].filter((x) => !genKind(code, x)).sort((a, b) => a - b);
+      return `Vol.${regular.indexOf(g) + 1}`;
     };
     for (const [code, name] of list) {
       fSet.append(el("option", { value: code, text: name }));
