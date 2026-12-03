@@ -930,3 +930,7 @@ body.admin .viewer-only { display: none !important; }
 
 /* 找卡：AP 卡篩選 */
 .cc.cc-ap { --cc: #ff7a45; }
+
+/* 找卡：結果數量＋一鍵大全 */
+.result-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.result-bar .result-info { margin: 10px 2px 6px; }

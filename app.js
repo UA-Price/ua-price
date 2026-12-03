@@ -43,7 +43,7 @@
   const OLD_DAYS = 14;          // 匯入超過 14 天的價格標示為「舊」
   const PAGE_SIZE = 50;
   const DECK_SIZE = 50;
-  const MAX_COPIES = 4;
+  const MAX_COPIES = Infinity; // 卡組改成買賣清單用：張數沒有上限
   const LS = { decks: "ua.decks", current: "ua.current", imports: "ua.imports", gh: "ua.gh", mode: "ua.totalMode", admin: "ua.admin", help: "ua.helpSeen" };
   const TOTAL_MODES = [["low", "全部取最低"], ["high", "全部取最高"], ["shop", "各店分開算"]];
 
@@ -605,9 +605,29 @@
     $("#resultInfo").textContent = CARDS.length
       ? `找到 ${filtered.length.toLocaleString()} 張` + (filtered.length > PAGE_SIZE ? `，先顯示 ${PAGE_SIZE} 張` : "")
       : "";
+    const full = $("#btnFullSet");
+    const nFull = filtered.filter((c) => !isAP(c.num)).length;
+    if (full) { full.hidden = !nFull; full.textContent = `一鍵大全（${nFull.toLocaleString()} 種各 4 張，不含 AP）`; }
     showMore();
   }
 
+  // 一鍵大全：目前篩選出來的卡（不只畫面上顯示的 50 張）每種各加 4 張到卡組
+  async function addFullSet() {
+    const list = filtered.filter((c) => !isAP(c.num)); // AP 卡不算在大全裡
+    if (!list.length) return toast("篩選結果裡沒有可以加入的卡（AP 卡不算）");
+    const set = $("#fSet").value;
+    const what = set ? `「${$("#fSet").selectedOptions[0].textContent}」` : "目前篩選出來的";
+    if (!(await confirmBox(`把${what} ${list.length.toLocaleString()} 種卡（不含 AP 卡），每種各加 4 張到「${deck().name}」？`))) return;
+    const d = deck();
+    for (const c of list) {
+      d.cards[c.k] = (d.cards[c.k] || 0) + 4;
+      d.meta[c.k] = [c.num, c.rar, c.name, c.set, c.id];
+    }
+    saveDecks();
+    renderDeck();
+    renderResultsCounts();
+    toast(`已加入 ${list.length.toLocaleString()} 種，共 ${(list.length * 4).toLocaleString()} 張`);
+  }
   function showMore() {
     const ul = $("#results");
     const next = filtered.slice(shown, shown + PAGE_SIZE);
@@ -924,13 +944,10 @@
     const rules = $("#rules");
     rules.textContent = "";
     const rule = (cls, big, label, small) => rules.append(el("div", { class: "rule " + cls }, el("b", { text: big }), label, small ? el("small", { text: small }) : null));
-    rule(a.main === DECK_SIZE ? "ok" : a.main > DECK_SIZE ? "bad" : "warn", `${a.main} / ${DECK_SIZE}`, "主卡組張數",
-      a.main === DECK_SIZE ? "剛好 50 張" : a.main > DECK_SIZE ? `多了 ${a.main - DECK_SIZE} 張` : `還差 ${DECK_SIZE - a.main} 張`);
-    rule(a.over.length ? "bad" : "ok", a.over.length ? `${a.over.length} 個超過` : "OK", `同卡號最多 ${MAX_COPIES} 張`,
-      a.over.length ? a.over.map(([b, n]) => `${b}×${n}`).join("、") : "");
-    rule(a.titles.length > 1 ? "bad" : "ok", a.titles.length > 1 ? a.titles.join(" + ") : a.titles[0] || "—", "作品",
-      a.titles.length > 1 ? "卡組只能用同一個作品的卡" : "");
-    rule("", String(a.ap), "AP 卡", "不算在 50 張內");
+    // 買賣清單：只顯示數量，不檢查對戰規則
+    rule("", (a.main + a.ap).toLocaleString(), "總張數", a.ap ? `含 AP 卡 ${a.ap} 張` : "");
+    rule("", entries.length.toLocaleString(), "種類", "不同版本分開算");
+    rule("", a.titles.length > 2 ? `${a.titles.length} 個作品` : a.titles.map((t) => TITLE_NAMES[t] || t).join("、") || "—", "作品", "");
 
     // 價格
     const tot = $("#totals");
@@ -1987,6 +2004,7 @@ p{margin:0;font-size:12px;color:#8593c7}
     window.addEventListener("popstate", () => { if (helpOpen) closeHelp(true); });
     if (!store.get(LS.help, false) && location.hash !== "#import") $("#helpHint").hidden = false;
     $("#ghSave").addEventListener("click", saveGitHub);
+    $("#btnFullSet").addEventListener("click", addFullSet);
     $("#ghSync").addEventListener("click", async () => {
       $("#ghState").textContent = "同步中…";
       const r = await syncToGitHub();

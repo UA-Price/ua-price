@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-180.png?v=1">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="查價之境">
-<link rel="stylesheet" href="style.css?v=20261128a">
+<link rel="stylesheet" href="style.css?v=20261203b">
 </head>
 <body class="view-search">
 
@@ -75,7 +75,7 @@
     </div>
     <div id="fColors" class="color-chips"></div>
     <div id="fCost" class="color-chips"></div>
-    <p id="resultInfo" class="result-info"></p>
+    <div class="result-bar"><p id="resultInfo" class="result-info"></p><button id="btnFullSet" class="btn small" type="button" hidden>一鍵大全</button></div>
     <ul id="results" class="card-list"></ul>
     <button id="more" class="btn ghost wide" hidden>顯示更多</button>
   </section>
@@ -278,7 +278,7 @@
       <summary>組卡組</summary>
       <ul>
         <li>按卡片右邊的 <b>＋</b> 加入目前的卡組。手機到下方「卡組」分頁看，電腦則在右半邊。</li>
-        <li><b>規則檢查</b>：主卡組 50 張、同卡號最多 4 張、只能用同一個作品；AP 卡不算在 50 張內。</li>
+        <li><b>張數沒有上限</b>：卡組也可以當買賣清單用。找卡時按「一鍵大全」，會把篩選出來的卡每種各加 4 張（不含 AP 卡）。</li>
         <li>「全部換成最便宜版本」會把每張卡換成同卡號裡最便宜、有庫存的稀有度。</li>
         <li>可以存很多副卡組：新增、改名、複製、刪除都在卡組名稱旁邊。</li>
       </ul>
@@ -339,7 +339,7 @@
 
 <div id="toast" class="toast" hidden></div>
 
-<script src="app.js?v=20261128a"></script>
-<script src="play.js?v=20261128a"></script>
+<script src="app.js?v=20261203b"></script>
+<script src="play.js?v=20261203b"></script>
 </body>
 </html>
