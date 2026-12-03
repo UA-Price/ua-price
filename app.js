@@ -564,6 +564,8 @@
   let SETNAMES = {};
   let shown = 0;
 
+  // 第幾彈：卡號中間的數字（MGS-2-015 → 2）；PR 專用卡號（-P-）沒有彈數
+  const genOf = (c) => { const m = String(c.base || "").match(/^[A-Z0-9]+-(\d+)-/); return m ? +m[1] : 0; };
   function fillFilters() {
     const fSet = $("#fSet");
     const keep = fSet.value;
@@ -578,8 +580,29 @@
     }
     const newest = store.get("ua.setOrder", "new") !== "old"; // 預設最新的在上面
     const list = Object.entries(TITLE_NAMES).sort((x, y) => ((first[x[0]] ?? 9999) - (first[y[0]] ?? 9999)) * (newest ? -1 : 1) || x[1].localeCompare(y[1], "ja"));
-    for (const [code, name] of list) fSet.append(el("option", { value: code, text: name }));
-    if (keep && TITLE_NAMES[keep]) fSet.value = keep;
+    // 同作品有好幾彈（卡號中間的數字：MGS-1-…、MGS-2-…）就再列出各彈
+    const gens = {};
+    const packCnt = {}; // 作品|彈 → 各卡盒張數（用來認出閃卡包：プレシャスブースターパック，卡號 PC01BT…）
+    for (const c of CARDS) {
+      const g = genOf(c);
+      if (!g) continue;
+      (gens[c.title] = gens[c.title] || new Set()).add(g);
+      const pk = c.num.split("/")[0];
+      if (/PR$|^UAPB$/.test(pk)) continue;
+      const key = c.title + "|" + g;
+      (packCnt[key] = packCnt[key] || {})[pk] = (packCnt[key][pk] || 0) + 1;
+    }
+    const genLabel = (code, g) => {
+      const pc = packCnt[code + "|" + g] || {};
+      const main = Object.keys(pc).sort((a, b) => pc[b] - pc[a])[0] || "";
+      return /^PC\d+/.test(main) ? "閃卡包（プレシャスブースターパック）" : `Vol.${g}`;
+    };
+    for (const [code, name] of list) {
+      fSet.append(el("option", { value: code, text: name }));
+      const gs = [...(gens[code] || [])].sort((a, b) => (newest ? b - a : a - b));
+      if (gs.length > 1) for (const g of gs) fSet.append(el("option", { value: `${code}|${g}`, text: `　└ ${name} ${genLabel(code, g)}` }));
+    }
+    if (keep && [...fSet.options].some((o) => o.value === keep)) fSet.value = keep;
     const ob = $("#fSetOrder");
     if (ob) { ob.textContent = newest ? "最新在上" : "最舊在上"; ob.title = "系列選單的排列順序（點一下切換）"; }
     // 只有星星、沒有稀有度的（只在其他店出現的卡）不列進選單
@@ -597,7 +620,11 @@
     const set = $("#fSet").value, rar = $("#fRar").value, onlyStock = $("#fStock").checked, sort = $("#fSort").value;
     const colors = selectedColors;
     filtered = CARDS.filter((c) => {
-      if (set && c.title !== set) return false;
+      if (set) {
+        const [t, g] = set.split("|");
+        if (c.title !== t) return false;
+        if (g && String(genOf(c)) !== g) return false;
+      }
       if (rar && c.rar !== rar) return false;
       if (onlyStock && !(c.best && c.best.s !== 0) && !c.offers.kpp) return false;
       if (colors.size && !(colors.has(c.color) || (colors.has("AP") && isAP(c.num)))) return false;
@@ -623,14 +650,14 @@
     showMore();
   }
 
-  // 一鍵大全只算一般版：稀有度剛好是 C、U、R、SR（不含星卡、PR、UR、AP 卡），卡號也不能是 PR（UAPR/…、-P-）
-  const fullSetOk = (c) => /^(C|U|R|SR)$/.test(String(c.rar || "").trim()) && !(c.stars > 0) && !isAP(c.num) && !/^UAPR\//.test(c.num) && !/-P-/.test(c.num);
+  // 一鍵大全只算一般版：稀有度剛好是 C、U、R、SR（閃卡包的 PcC、PcR、PcSR 也算；不含星卡、PR、UR、AP 卡），卡號也不能是 PR（UAPR/…、-P-）
+  const fullSetOk = (c) => /^(Pc)?(C|U|R|SR)$/.test(String(c.rar || "").trim()) && !(c.stars > 0) && !isAP(c.num) && !/^UAPR\//.test(c.num) && !/-P-/.test(c.num);
   // 一鍵大全：目前篩選出來的卡（不只畫面上顯示的 50 張）每種各加 4 張到卡組
   async function addFullSet() {
     const list = filtered.filter(fullSetOk); // AP 卡、星卡（平行版）不算在大全裡
     if (!list.length) return toast("篩選結果裡沒有可以加入的卡（只算 C、U、R、SR）");
     const set = $("#fSet").value;
-    const what = set ? `「${$("#fSet").selectedOptions[0].textContent}」` : "目前篩選出來的";
+    const what = set ? `「${$("#fSet").selectedOptions[0].textContent.replace(/^[\s　└]+/, "")}」` : "目前篩選出來的";
     if (!(await confirmBox(`把${what} ${list.length.toLocaleString()} 種卡（只算 C、U、R、SR），每種各加 4 張到「${deck().name}」？`))) return;
     const d = deck();
     for (const c of list) {
