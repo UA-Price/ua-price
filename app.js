@@ -607,18 +607,19 @@
       : "";
     const full = $("#btnFullSet");
     const nFull = filtered.filter(fullSetOk).length;
-    if (full) { full.hidden = !nFull; full.textContent = `一鍵大全（${nFull.toLocaleString()} 種各 4 張，不含 AP、星卡）`; }
+    if (full) { full.hidden = !nFull; full.textContent = `一鍵大全（${nFull.toLocaleString()} 種各 4 張，只算 C／U／R／SR）`; }
     showMore();
   }
 
-  const fullSetOk = (c) => !isAP(c.num) && !(c.stars > 0) && !/★/.test(c.rar || "");
+  // 一鍵大全只算一般版：稀有度剛好是 C、U、R、SR（不含星卡、PR、UR、AP 卡），卡號也不能是 PR（UAPR/…、-P-）
+  const fullSetOk = (c) => /^(C|U|R|SR)$/.test(String(c.rar || "").trim()) && !(c.stars > 0) && !isAP(c.num) && !/^UAPR\//.test(c.num) && !/-P-/.test(c.num);
   // 一鍵大全：目前篩選出來的卡（不只畫面上顯示的 50 張）每種各加 4 張到卡組
   async function addFullSet() {
     const list = filtered.filter(fullSetOk); // AP 卡、星卡（平行版）不算在大全裡
-    if (!list.length) return toast("篩選結果裡沒有可以加入的卡（AP 卡、星卡不算）");
+    if (!list.length) return toast("篩選結果裡沒有可以加入的卡（只算 C、U、R、SR）");
     const set = $("#fSet").value;
     const what = set ? `「${$("#fSet").selectedOptions[0].textContent}」` : "目前篩選出來的";
-    if (!(await confirmBox(`把${what} ${list.length.toLocaleString()} 種卡（不含 AP 卡、星卡），每種各加 4 張到「${deck().name}」？`))) return;
+    if (!(await confirmBox(`把${what} ${list.length.toLocaleString()} 種卡（只算 C、U、R、SR），每種各加 4 張到「${deck().name}」？`))) return;
     const d = deck();
     for (const c of list) {
       d.cards[c.k] = (d.cards[c.k] || 0) + 4;
