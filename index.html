@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-180.png?v=1">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="查價之境">
-<link rel="stylesheet" href="style.css?v=20261203b">
+<link rel="stylesheet" href="style.css?v=20261203c">
 </head>
 <body class="view-search">
 
@@ -98,6 +98,7 @@
     <div class="deck-tools">
       <button id="btnHand" class="btn small primary">測試起手</button>
       <button id="btnCheapest" class="btn small">全部換成最便宜版本</button>
+      <button id="btnPriciest" class="btn small">全部換成最貴版本</button>
       <button id="btnClear" class="btn small ghost">清空</button>
     </div>
 
@@ -244,7 +245,7 @@
       <button id="handMull" class="btn">換手牌（重抽 7 張）</button>
       <button id="handNew" class="btn primary">重新洗牌</button>
     </div>
-    <p class="hint">只用主卡組（不含 AP 卡）。點卡片可以放大。換手牌照規則一場只能換一次：手牌先放旁邊、重新抽 7 張，再把放旁邊的放回卡組洗牌。</p>
+    <p class="hint">只用主卡組（不含 AP 卡、星卡）。點卡片可以放大。換手牌照規則一場只能換一次：手牌先放旁邊、重新抽 7 張，再把放旁邊的放回卡組洗牌。</p>
   </div>
 </div>
 
@@ -278,8 +279,8 @@
       <summary>組卡組</summary>
       <ul>
         <li>按卡片右邊的 <b>＋</b> 加入目前的卡組。手機到下方「卡組」分頁看，電腦則在右半邊。</li>
-        <li><b>張數沒有上限</b>：卡組也可以當買賣清單用。找卡時按「一鍵大全」，會把篩選出來的卡每種各加 4 張（不含 AP 卡）。</li>
-        <li>「全部換成最便宜版本」會把每張卡換成同卡號裡最便宜、有庫存的稀有度。</li>
+        <li><b>張數沒有上限</b>：卡組也可以當買賣清單用。找卡時按「一鍵大全」，會把篩選出來的卡每種各加 4 張（不含 AP 卡、星卡）。</li>
+        <li>「全部換成最便宜版本／最貴版本」會把每張卡換成同卡號裡最便宜／最貴、有庫存的稀有度。</li>
         <li>可以存很多副卡組：新增、改名、複製、刪除都在卡組名稱旁邊。</li>
       </ul>
     </details>
@@ -339,7 +340,7 @@
 
 <div id="toast" class="toast" hidden></div>
 
-<script src="app.js?v=20261203b"></script>
-<script src="play.js?v=20261203b"></script>
+<script src="app.js?v=20261203c"></script>
+<script src="play.js?v=20261203c"></script>
 </body>
 </html>

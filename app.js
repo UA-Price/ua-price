@@ -606,18 +606,19 @@
       ? `找到 ${filtered.length.toLocaleString()} 張` + (filtered.length > PAGE_SIZE ? `，先顯示 ${PAGE_SIZE} 張` : "")
       : "";
     const full = $("#btnFullSet");
-    const nFull = filtered.filter((c) => !isAP(c.num)).length;
-    if (full) { full.hidden = !nFull; full.textContent = `一鍵大全（${nFull.toLocaleString()} 種各 4 張，不含 AP）`; }
+    const nFull = filtered.filter(fullSetOk).length;
+    if (full) { full.hidden = !nFull; full.textContent = `一鍵大全（${nFull.toLocaleString()} 種各 4 張，不含 AP、星卡）`; }
     showMore();
   }
 
+  const fullSetOk = (c) => !isAP(c.num) && !(c.stars > 0) && !/★/.test(c.rar || "");
   // 一鍵大全：目前篩選出來的卡（不只畫面上顯示的 50 張）每種各加 4 張到卡組
   async function addFullSet() {
-    const list = filtered.filter((c) => !isAP(c.num)); // AP 卡不算在大全裡
-    if (!list.length) return toast("篩選結果裡沒有可以加入的卡（AP 卡不算）");
+    const list = filtered.filter(fullSetOk); // AP 卡、星卡（平行版）不算在大全裡
+    if (!list.length) return toast("篩選結果裡沒有可以加入的卡（AP 卡、星卡不算）");
     const set = $("#fSet").value;
     const what = set ? `「${$("#fSet").selectedOptions[0].textContent}」` : "目前篩選出來的";
-    if (!(await confirmBox(`把${what} ${list.length.toLocaleString()} 種卡（不含 AP 卡），每種各加 4 張到「${deck().name}」？`))) return;
+    if (!(await confirmBox(`把${what} ${list.length.toLocaleString()} 種卡（不含 AP 卡、星卡），每種各加 4 張到「${deck().name}」？`))) return;
     const d = deck();
     for (const c of list) {
       d.cards[c.k] = (d.cards[c.k] || 0) + 4;
@@ -1026,8 +1027,10 @@
     $("#deckEmpty").hidden = entries.length > 0;
   }
 
-  /* 全部換成最便宜版本（同卡號不同稀有度中挑最便宜且有庫存的） */
-  function swapToCheapest() {
+  /* 全部換成最便宜／最貴版本（同卡號不同稀有度中挑最便宜／最貴且有庫存的；價格用各版本的最低售價比） */
+  function swapToCheapest() { swapVersions(false); }
+  function swapToPriciest() { swapVersions(true); }
+  function swapVersions(high) {
     const d = deck();
     const byBase = {};
     for (const c of CARDS) if (c.best) (byBase[c.base] = byBase[c.base] || []).push(c);
@@ -1038,8 +1041,8 @@
       const cands = (byBase[c.base] || []).filter((x) => isAP(x.num) === isAP(c.num));
       const stocked = cands.filter((x) => x.best.s !== 0);
       const pool = stocked.length ? stocked : cands;
-      const cheapest = pool.reduce((a, b) => (!a || b.best.p < a.best.p ? b : a), null);
-      const target = cheapest && (!c.best || cheapest.best.p < c.best.p) ? cheapest : c;
+      const pick = pool.reduce((a, b) => (!a || (high ? b.best.p > a.best.p : b.best.p < a.best.p) ? b : a), null);
+      const target = pick && (!c.best || (high ? pick.best.p > c.best.p : pick.best.p < c.best.p)) ? pick : c;
       if (target.k !== k) changed++;
       next[target.k] = (next[target.k] || 0) + q;
       if (BYKEY.get(target.k)) d.meta[target.k] = [target.num, target.rar, target.name, target.set, target.id];
@@ -1049,7 +1052,7 @@
     saveDecks();
     renderDeck();
     renderResultsCounts();
-    toast(changed ? `已換掉 ${changed} 種卡` : "已經是最便宜的版本了");
+    toast(changed ? `已換掉 ${changed} 種卡` : high ? "已經是最貴的版本了" : "已經是最便宜的版本了");
   }
 
   /* ======================= 匯出 ======================= */
@@ -1896,6 +1899,7 @@ p{margin:0;font-size:12px;color:#8593c7}
       renderResultsCounts();
     });
     $("#btnCheapest").addEventListener("click", swapToCheapest);
+    $("#btnPriciest").addEventListener("click", swapToPriciest);
     $("#btnHand").addEventListener("click", openHand);
     $("#btnPlay").addEventListener("click", () => { if (window.UAPlay) UAPlay.start($("#playDeck").value, $("#playDeckB").value, $("#playAI").checked); });
     $("#playDeck").addEventListener("change", renderPlayPanel);
