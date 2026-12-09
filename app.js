@@ -393,7 +393,9 @@
     const cnt = {};
     for (const c of CARDS) cnt[c.title] = (cnt[c.title] || 0) + 1;
     // 不知道作品名、卡又很少的（多半是店家卡號打錯）不放進選單，「全部系列」裡還是看得到
-    for (const c of CARDS) if (c.title && c.title !== "UAPR" && !TITLE_NAMES[c.title] && (fromDetail[c.title] || fromYuyu[c.title] || cnt[c.title] >= 10)) TITLE_NAMES[c.title] = fromDetail[c.title] || fromYuyu[c.title] || c.title;
+    // 資料裡還沒有作品名的新作品，先手動補上（官方資料或遊々亭有名稱時以它們為準）
+    const KNOWN_TITLES = { UPD: "ウマ娘 プリティーダービー" };
+    for (const c of CARDS) if (c.title && c.title !== "UAPR" && !TITLE_NAMES[c.title] && (fromDetail[c.title] || fromYuyu[c.title] || KNOWN_TITLES[c.title] || cnt[c.title] >= 10)) TITLE_NAMES[c.title] = fromDetail[c.title] || fromYuyu[c.title] || KNOWN_TITLES[c.title] || c.title;
     VARIANTS = new Map();
     const colorItems = (eff.colors && eff.colors.items) || {};
     const bpMap = (eff.kpp && eff.kpp.bp) || {};
