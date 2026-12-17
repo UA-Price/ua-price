@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-180.png?v=1">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="查價之境">
-<link rel="stylesheet" href="style.css?v=20261208a">
+<link rel="stylesheet" href="style.css?v=20261217a">
 </head>
 <body class="view-search">
 
@@ -43,6 +43,7 @@
   </nav>
   <div class="top-btns">
     <button id="curBtn" class="help-btn cur-btn" type="button" aria-pressed="false" title="把日幣價格換算成台幣顯示"><span aria-hidden="true">$</span><em>換算台幣</em></button>
+    <button id="tierBtn" class="help-btn tier-btn" type="button" aria-label="T 表連結"><span aria-hidden="true">T</span><em>T 表</em></button>
     <button id="helpBtn" class="help-btn" type="button" aria-label="使用說明"><span aria-hidden="true">?</span><em>說明</em></button>
   </div>
 </header>
@@ -250,6 +251,28 @@
   </div>
 </div>
 
+<div id="tierModal" class="overlay help-modal" hidden role="dialog" aria-modal="true" aria-labelledby="tierTitle">
+  <div class="help-box tier-box">
+    <button id="tierClose" class="cm-close" type="button" aria-label="關閉">×</button>
+    <h2 id="tierTitle">T 表</h2>
+    <p class="help-lead">各作品的 Tier 表（強度排行）連結，點了會在新分頁打開。</p>
+    <ul id="tierList" class="tier-list"></ul>
+    <p id="tierEmpty" class="hint" hidden>還沒有連結。</p>
+    <div id="tierAdmin" class="tier-admin admin-only">
+      <h3>管理連結（只有管理端看得到）</h3>
+      <div class="tier-form">
+        <input id="tierName" type="text" placeholder="顯示名稱（例：UPTCG Tier 表）" maxlength="60">
+        <input id="tierUrl" type="url" placeholder="網址（https://…）" maxlength="500">
+        <button id="tierAdd" class="btn small" type="button">新增</button>
+      </div>
+      <div class="tier-save-row">
+        <button id="tierSave" class="btn primary" type="button">儲存並發布</button>
+        <span id="tierMsg" class="hint"></span>
+      </div>
+      <p class="hint">改完要按「儲存並發布」，所有人才看得到（會存到 GitHub 的 data/links.json，大約 1 分鐘後生效）。</p>
+    </div>
+  </div>
+</div>
 <div id="helpModal" class="overlay help-modal" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle">
   <div class="help-box">
     <button id="helpClose" class="cm-close" type="button" aria-label="關閉">×</button>
@@ -341,7 +364,7 @@
 
 <div id="toast" class="toast" hidden></div>
 
-<script src="app.js?v=20261208a"></script>
-<script src="play.js?v=20261208a"></script>
+<script src="app.js?v=20261217a"></script>
+<script src="play.js?v=20261217a"></script>
 </body>
 </html>

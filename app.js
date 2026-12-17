@@ -1591,6 +1591,95 @@ p{margin:0;font-size:12px;color:#8593c7}
     return btoa(bin);
   }
 
+  /* ---------- T 表連結：data/links.json（管理端在網站上新增、修改，存到 GitHub） ---------- */
+  let tierLinks = [], tierDirty = false, tierOpen = false;
+  const safeUrl = (u) => { try { const x = new URL(String(u).trim()); return /^https?:$/.test(x.protocol) ? x.href : ""; } catch (e) { return ""; } };
+  async function loadTier() {
+    try {
+      const r = await fetch("data/links.json", { cache: "no-cache" });
+      const d = r.ok ? await r.json() : null;
+      tierLinks = Array.isArray(d && d.tier) ? d.tier.filter((x) => x && x.name && safeUrl(x.url)) : [];
+    } catch (e) { tierLinks = []; }
+    tierDirty = false;
+  }
+  function renderTier() {
+    const ul = $("#tierList");
+    ul.textContent = "";
+    const admin = isAdmin();
+    tierLinks.forEach((x, i) => {
+      const li = el("li", { class: "tier-item" });
+      li.append(el("a", { href: safeUrl(x.url), target: "_blank", rel: "noopener noreferrer", class: "tier-link" },
+        el("b", { text: x.name }), el("span", { class: "tier-host", text: (() => { try { return new URL(x.url).hostname.replace(/^www\./, ""); } catch (e) { return ""; } })() })));
+      if (admin) {
+        const act = (label, fn, cls = "") => el("button", { type: "button", class: "btn tiny " + cls, onclick: () => { fn(); tierDirty = true; renderTier(); } }, label);
+        li.append(el("div", { class: "tier-ops" },
+          act("↑", () => { if (i > 0) [tierLinks[i - 1], tierLinks[i]] = [tierLinks[i], tierLinks[i - 1]]; }),
+          act("↓", () => { if (i < tierLinks.length - 1) [tierLinks[i + 1], tierLinks[i]] = [tierLinks[i], tierLinks[i + 1]]; }),
+          act("改", () => {
+            const n = prompt("顯示名稱", x.name); if (n === null) return;
+            const u = prompt("網址", x.url); if (u === null) return;
+            if (!n.trim() || !safeUrl(u)) return toast("名稱不能空白，網址要是 http 或 https 開頭");
+            tierLinks[i] = { name: n.trim().slice(0, 60), url: safeUrl(u) };
+          }),
+          act("刪", () => { tierLinks.splice(i, 1); }, "danger")));
+      }
+      ul.append(li);
+    });
+    $("#tierEmpty").hidden = tierLinks.length > 0;
+    $("#tierMsg").textContent = tierDirty ? "有修改還沒發布" : "";
+  }
+  async function saveTier() {
+    if (!gh || !gh.token) { $("#tierMsg").textContent = "要先在「匯入・設定」設定 GitHub 同步，才能發布。"; return; }
+    const btn = $("#tierSave");
+    btn.disabled = true;
+    $("#tierMsg").textContent = "發布中…";
+    try {
+      const path = "/contents/data/links.json";
+      const ref = `?ref=${encodeURIComponent(gh.branch)}`;
+      const cur = await ghFetch(gh, path + ref, { cache: "no-store" });
+      const sha = cur.ok ? (await cur.json()).sha : null;
+      const body = { message: `更新 T 表連結 ${new Date().toLocaleString("zh-TW", { hour12: false })}`, content: toBase64(JSON.stringify({ tier: tierLinks }, null, 1)), branch: gh.branch };
+      if (sha) body.sha = sha;
+      const r = await ghFetch(gh, path, { method: "PUT", body: JSON.stringify(body) });
+      if (!r.ok) throw new Error("GitHub 回應 " + r.status);
+      tierDirty = false;
+      $("#tierMsg").textContent = "已發布，大約 1 分鐘後所有人都看得到。";
+    } catch (e) {
+      $("#tierMsg").textContent = "發布失敗：" + e.message;
+    } finally { btn.disabled = false; }
+  }
+  function initTier() {
+    const open = async () => {
+      $("#tierModal").hidden = false;
+      document.body.classList.add("modal-open");
+      if (!tierOpen) { tierOpen = true; try { history.pushState({ uaTier: 1 }, ""); } catch (e) {} }
+      if (!tierDirty) { $("#tierEmpty").hidden = true; $("#tierList").textContent = "載入中…"; await loadTier(); }
+      renderTier();
+    };
+    const close = (fromHistory) => {
+      if (!tierOpen) return;
+      tierOpen = false;
+      $("#tierModal").hidden = true;
+      if (!modalKey) document.body.classList.remove("modal-open");
+      if (!fromHistory && history.state && history.state.uaTier) { try { history.back(); } catch (e) {} }
+    };
+    $("#tierBtn").addEventListener("click", open);
+    $("#tierClose").addEventListener("click", () => close());
+    $("#tierModal").addEventListener("click", (e) => { if (e.target.id === "tierModal") close(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && tierOpen) close(); });
+    window.addEventListener("popstate", () => { if (tierOpen) close(true); });
+    $("#tierAdd").addEventListener("click", () => {
+      const n = $("#tierName").value.trim(), u = safeUrl($("#tierUrl").value);
+      if (!n) return toast("請輸入顯示名稱");
+      if (!u) return toast("網址要是 http 或 https 開頭");
+      tierLinks.push({ name: n.slice(0, 60), url: u });
+      $("#tierName").value = ""; $("#tierUrl").value = "";
+      tierDirty = true;
+      renderTier();
+    });
+    $("#tierSave").addEventListener("click", saveTier);
+  }
+
   async function testGitHub(cfg) {
     const r = await ghFetch(cfg, "");
     if (r.status === 401) throw new Error("金鑰無效或已過期");
@@ -2048,6 +2137,7 @@ p{margin:0;font-size:12px;color:#8593c7}
       if (!fromHistory && history.state && history.state.uaHelp) { try { history.back(); } catch (e) {} }
     };
     $("#helpBtn").addEventListener("click", openHelp);
+    initTier();
     $("#curBtn").addEventListener("click", toggleCurrency);
     renderCurrency();
     if (showTwd) loadRate(false).then(() => { renderCurrency(); renderModal(); runSearch(); renderDeck(); });

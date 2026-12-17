@@ -937,3 +937,23 @@ body.admin .viewer-only { display: none !important; }
 
 /* 系列選單排列順序切換 */
 .filters .set-order { flex: 0 0 auto; align-self: stretch; white-space: nowrap; }
+
+/* ---------- T 表連結 ---------- */
+.tier-btn > span { background: linear-gradient(135deg, #7c5cff, #3fb6ff); box-shadow: 0 0 10px rgba(124, 92, 255, .45); }
+.tier-list { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; }
+.tier-item { display: flex; align-items: center; gap: 8px; }
+.tier-link { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line-strong); background: rgba(8, 14, 52, .7); color: #fff; text-decoration: none; }
+.tier-link:hover { border-color: var(--neon-t); }
+.tier-link b { font-size: 15px; overflow-wrap: anywhere; }
+.tier-host { font-size: 12px; color: var(--ink-3, #9aa3d6); }
+.tier-ops { display: flex; gap: 4px; flex: 0 0 auto; }
+.btn.tiny { padding: 4px 8px; font-size: 12px; min-width: 30px; }
+.btn.tiny.danger { color: #ff8a80; }
+.tier-admin { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.tier-admin h3 { margin: 0 0 8px; font-size: 15px; }
+.tier-form { display: flex; flex-wrap: wrap; gap: 8px; }
+.tier-form input { flex: 1 1 200px; min-width: 0; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line-strong); background: rgba(8, 14, 52, .85); color: #fff; font-size: 14px; }
+.tier-save-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+@media (max-width: 520px) { .top-btns .help-btn em { display: none; } .top-btns .help-btn { padding: 5px; } }
+.help-box .tier-list { padding: 0; margin-left: 0; }
+.help-box .tier-list li { margin: 0; }
