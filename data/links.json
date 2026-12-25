@@ -1,16 +1,40 @@
 {
  "tier": [
   {
-   "name": "天立表",
-   "url": "https://uniondecks.com/"
-  },
-  {
    "name": "卡牌先生表",
    "url": "https://www.instagram.com/share/GG5RBLgst"
   },
   {
    "name": "卡牌先生33表",
    "url": "https://www.instagram.com/share/FagLEgykt"
+  },
+  {
+   "name": "水鬼團33表",
+   "url": "https://mizuoni.blogspot.com/p/union-arena-tier-list.html"
+  },
+  {
+   "name": "天立表",
+   "url": "https://uniondecks.com/"
+  },
+  {
+   "name": "日本表(torecard)",
+   "url": "https://torecards.com/unionarenatier/"
+  },
+  {
+   "name": "日本表(prime)",
+   "url": "https://prime-ua.com/%E3%83%99%E3%83%BC%E3%82%B7%E3%83%83%E3%82%AFtier%E8%A1%A8/"
+  },
+  {
+   "name": "日本表(uniarium)",
+   "url": "https://uniarium.com/tierranking/"
+  },
+  {
+   "name": "馬來西亞表",
+   "url": "https://behdeck.com/"
+  },
+  {
+   "name": "香港表",
+   "url": "https://ck942.github.io/HKuaclub_tierlist/index.html"
   }
  ]
 }
