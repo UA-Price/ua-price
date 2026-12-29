@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>UA 年度總結</title>
+<meta name="description" content="用 Union Arena 卡片填寫年度總結表格，做好可以存成圖片分享">
+<meta name="theme-color" content="#050822">
+<link rel="apple-touch-icon" href="icon-180.png?v=1">
+<link rel="stylesheet" href="recap.css?v=20261229b">
+</head>
+<body>
+<header class="rc-top">
+  <a class="rc-back" href="./">← 查價之境</a>
+  <h1>UA 年度總結</h1>
+  <div class="rc-actions">
+    <button id="btnExport" class="rc-btn primary" type="button">存成圖片</button>
+    <button id="btnReset" class="rc-btn ghost" type="button">清空</button>
+  </div>
+</header>
+
+<main class="rc-main">
+  <section class="rc-board-wrap">
+    <div id="board" class="rc-board">
+      <h2 id="boardTitle" class="rc-title" contenteditable="true" spellcheck="false">2026 UA年度總結</h2>
+      <div id="grid" class="rc-grid"></div>
+    </div>
+    <p class="rc-tip">
+      <b>怎麼用：</b>從下面找卡，<b>拖到格子裡</b>；手機也可以<b>先點卡、再點格子</b>。點已經放卡的格子可以換掉、加文字或移除。標題和每格的題目都可以點一下直接改字。做好按「存成圖片」。
+    </p>
+  </section>
+
+  <section class="rc-picker">
+    <div class="rc-filters">
+      <input id="q" type="search" placeholder="搜尋卡名或卡號（例：シャイ、SHY-1-046）" autocomplete="off">
+      <select id="fTitle"><option value="">全部作品</option></select>
+      <label class="rc-check"><input id="fBase" type="checkbox" checked> 只看一般版（不含星卡）</label>
+    </div>
+    <p id="pickInfo" class="rc-info">載入卡片資料中…</p>
+    <p id="picked" class="rc-picked" hidden></p>
+    <ul id="results" class="rc-results"></ul>
+    <button id="more" class="rc-btn ghost" type="button" hidden>顯示更多</button>
+  </section>
+</main>
+
+<div id="sheet" class="rc-sheet" hidden>
+  <div class="rc-sheet-box">
+    <h3 id="sheetTitle"></h3>
+    <div id="sheetBody"></div>
+  </div>
+</div>
+
+<div id="imgView" class="rc-imgview" hidden>
+  <div class="rc-imgview-box">
+    <p>長按圖片可以儲存或分享</p>
+    <img id="imgViewImg" alt="年度總結圖片">
+    <div class="rc-row">
+      <button id="imgShare" class="rc-btn primary" type="button" hidden>分享／儲存</button>
+      <button id="imgClose" class="rc-btn ghost" type="button">關閉</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="rc-toast" hidden></div>
+<script src="recap.js?v=20261229b"></script>
+</body>
+</html>

@@ -43,8 +43,8 @@
 
   async function loadData() {
     let imp = {}, det = {};
-    try { const r = await fetch("../data/imports.json", { cache: "no-cache" }); if (r.ok) imp = await r.json(); } catch (e) {}
-    try { const r = await fetch("../data/detail.json", { cache: "no-cache" }); if (r.ok) det = ((await r.json()) || {}).detail || {}; } catch (e) {}
+    try { const r = await fetch("data/imports.json", { cache: "no-cache" }); if (r.ok) imp = await r.json(); } catch (e) {}
+    try { const r = await fetch("data/detail.json", { cache: "no-cache" }); if (r.ok) det = ((await r.json()) || {}).detail || {}; } catch (e) {}
     if (!det.items && imp.detail) det = imp.detail;
     const byKey = new Map();
     const ySets = (imp.yuyu && imp.yuyu.sets) || {};

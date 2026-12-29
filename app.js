@@ -1596,12 +1596,27 @@ p{margin:0;font-size:12px;color:#8593c7}
   const safeUrl = (u) => { try { const x = new URL(String(u).trim()); return /^https?:$/.test(x.protocol) ? x.href : ""; } catch (e) { return ""; } };
   async function loadTier() {
     try {
-      const r = await fetch("data/links.json", { cache: "no-cache" });
+      // 管理端直接讀 GitHub 上最新的檔案：網站本身會暫存最多 10 分鐘，讀到舊的再修改會把剛發布的蓋掉
+      let r = null;
+      if (gh && gh.token) {
+        r = await ghFetch(gh, `/contents/data/links.json?ref=${encodeURIComponent(gh.branch)}`, { headers: { Accept: "application/vnd.github.raw+json" }, cache: "no-store" }).catch(() => null);
+        if (r && !r.ok) r = null;
+      }
+      if (!r) r = await fetch("data/links.json", { cache: "no-cache" });
       const d = r.ok ? await r.json() : null;
       tierLinks = Array.isArray(d && d.tier) ? d.tier.filter((x) => x && x.name && safeUrl(x.url)) : [];
     } catch (e) { tierLinks = []; }
     tierDirty = false;
   }
+  // 每次新增、修改、刪除、排序後自動發布（1 秒內連續操作只發布一次），避免忘了按「儲存並發布」
+  let tierTimer = null;
+  function tierChanged() {
+    tierDirty = true;
+    renderTier();
+    clearTimeout(tierTimer);
+    tierTimer = setTimeout(saveTier, 1000);
+  }
+  window.addEventListener("beforeunload", (e) => { if (tierDirty) { e.preventDefault(); e.returnValue = ""; } });
   function renderTier() {
     const ul = $("#tierList");
     ul.textContent = "";
@@ -1611,7 +1626,7 @@ p{margin:0;font-size:12px;color:#8593c7}
       li.append(el("a", { href: safeUrl(x.url), target: "_blank", rel: "noopener noreferrer", class: "tier-link" },
         el("b", { text: x.name }), el("span", { class: "tier-host", text: (() => { try { return new URL(x.url).hostname.replace(/^www\./, ""); } catch (e) { return ""; } })() })));
       if (admin) {
-        const act = (label, fn, cls = "") => el("button", { type: "button", class: "btn tiny " + cls, onclick: () => { fn(); tierDirty = true; renderTier(); } }, label);
+        const act = (label, fn, cls = "") => el("button", { type: "button", class: "btn tiny " + cls, onclick: () => { const before = JSON.stringify(tierLinks); fn(); if (JSON.stringify(tierLinks) !== before) tierChanged(); } }, label);
         li.append(el("div", { class: "tier-ops" },
           act("↑", () => { if (i > 0) [tierLinks[i - 1], tierLinks[i]] = [tierLinks[i], tierLinks[i - 1]]; }),
           act("↓", () => { if (i < tierLinks.length - 1) [tierLinks[i + 1], tierLinks[i]] = [tierLinks[i], tierLinks[i + 1]]; }),
@@ -1626,10 +1641,10 @@ p{margin:0;font-size:12px;color:#8593c7}
       ul.append(li);
     });
     $("#tierEmpty").hidden = tierLinks.length > 0;
-    $("#tierMsg").textContent = tierDirty ? "有修改還沒發布" : "";
+    if (tierDirty && !$("#tierMsg").textContent) $("#tierMsg").textContent = "有修改還沒發布";
   }
   async function saveTier() {
-    if (!gh || !gh.token) { $("#tierMsg").textContent = "要先在「匯入・設定」設定 GitHub 同步，才能發布。"; return; }
+    if (!gh || !gh.token) { $("#tierMsg").textContent = "這台電腦沒有設定 GitHub 金鑰，修改沒辦法發布，關掉網頁就會不見。請在有金鑰的電腦上修改。"; return; }
     const btn = $("#tierSave");
     btn.disabled = true;
     $("#tierMsg").textContent = "發布中…";
@@ -1643,9 +1658,9 @@ p{margin:0;font-size:12px;color:#8593c7}
       const r = await ghFetch(gh, path, { method: "PUT", body: JSON.stringify(body) });
       if (!r.ok) throw new Error("GitHub 回應 " + r.status);
       tierDirty = false;
-      $("#tierMsg").textContent = "已發布，大約 1 分鐘後所有人都看得到。";
+      $("#tierMsg").textContent = `已發布（共 ${tierLinks.length} 個），大約 1～10 分鐘後所有人都看得到。`;
     } catch (e) {
-      $("#tierMsg").textContent = "發布失敗：" + e.message;
+      $("#tierMsg").textContent = "發布失敗：" + e.message + "。請按「儲存並發布」再試一次。";
     } finally { btn.disabled = false; }
   }
   function initTier() {
@@ -1658,6 +1673,7 @@ p{margin:0;font-size:12px;color:#8593c7}
     };
     const close = (fromHistory) => {
       if (!tierOpen) return;
+      if (tierDirty && !fromHistory && !confirm("T 表有修改還沒發布成功，關掉的話這些修改會在重新整理後不見。確定要關閉嗎？")) return;
       tierOpen = false;
       $("#tierModal").hidden = true;
       if (!modalKey) document.body.classList.remove("modal-open");
@@ -1674,8 +1690,7 @@ p{margin:0;font-size:12px;color:#8593c7}
       if (!u) return toast("網址要是 http 或 https 開頭");
       tierLinks.push({ name: n.slice(0, 60), url: u });
       $("#tierName").value = ""; $("#tierUrl").value = "";
-      tierDirty = true;
-      renderTier();
+      tierChanged();
     });
     $("#tierSave").addEventListener("click", saveTier);
   }
