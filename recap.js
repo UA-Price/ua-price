@@ -30,6 +30,10 @@
   try { S = JSON.parse(localStorage.getItem(KEY)) || defState(); } catch (e) { S = defState(); }
   if (!Array.isArray(S.qs) || S.qs.length !== 25) S.qs = QUESTIONS.slice();
   if (!Array.isArray(S.cells) || S.cells.length !== 25) S.cells = QUESTIONS.map(() => null);
+  // 舊存檔是一格一張（card），改成一格最多兩張（cards）
+  S.cells = S.cells.map((c) => (c && !Array.isArray(c.cards) ? { cards: c.card ? [c.card] : [], note: c.note || "" } : c));
+  const cardsOf = (i) => (S.cells[i] && S.cells[i].cards) || [];
+  const MAX_IN_CELL = 2;
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
   /* ---------- 卡片資料（跟查價之境同一份） ---------- */
@@ -119,9 +123,13 @@
       const slot = el("div", { class: "rc-slot" + (selected ? " target" : ""), "data-i": i, onclick: () => slotClick(i) });
       const cell = S.cells[i];
       if (cell) {
-        if (cell.card) { const img = el("img", { alt: cell.card.name, crossorigin: "anonymous" }); setImg(img, cell.card, 300); slot.append(img); }
+        if (cell.cards.length) {
+          const row = el("div", { class: "rc-imgs n" + cell.cards.length });
+          cell.cards.forEach((c) => { const img = el("img", { alt: c.name, crossorigin: "anonymous" }); setImg(img, c, 300); row.append(img); });
+          slot.append(row);
+        }
         if (cell.note) slot.append(el("div", { class: "rc-note", text: cell.note }));
-        if (!cell.card) slot.classList.add("only-note");
+        if (!cell.cards.length) slot.classList.add("only-note");
       }
       g.append(el("div", { class: "rc-cell" }, qEl, slot));
     });
@@ -131,10 +139,17 @@
   $("#grid").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.classList.contains("rc-q")) { e.preventDefault(); e.target.blur(); } });
 
   const pack = (c) => ({ k: c.k, num: c.num, stars: c.stars, name: c.name });
+  // 放進格子：一格最多兩張；滿了就問要換掉哪一張
   function place(i, c) {
-    S.cells[i] = { card: pack(c), note: (S.cells[i] && S.cells[i].note) || "" };
-    save();
-    renderGrid();
+    const cur = cardsOf(i).slice();
+    const note = (S.cells[i] && S.cells[i].note) || "";
+    const put = (cards) => { S.cells[i] = { cards, note }; save(); renderGrid(); };
+    if (cur.length < MAX_IN_CELL) return put([...cur, pack(c)]);
+    sheet(`「${S.qs[i]}」已經有兩張了`, (b) => {
+      b.append(el("p", { class: "rc-info", text: `要用「${c.name}」換掉哪一張？` }));
+      cur.forEach((x, k) => b.append(el("button", { class: "rc-btn", type: "button", onclick: () => { const n = cur.slice(); n[k] = pack(c); put(n); closeSheet(); } }, `換掉 ${x.name}（${x.num}）`)));
+      b.append(el("button", { class: "rc-btn ghost", type: "button", onclick: closeSheet }, "取消"));
+    });
   }
   function sheet(title, build) {
     $("#sheetTitle").textContent = title;
@@ -152,8 +167,8 @@
       b.append(ta,
         el("button", { class: "rc-btn primary", type: "button", onclick: () => {
           const note = ta.value.trim();
-          const cur = S.cells[i] || { card: null };
-          S.cells[i] = cur.card || note ? { card: cur.card || null, note } : null;
+          const cards = cardsOf(i);
+          S.cells[i] = cards.length || note ? { cards, note } : null;
           save(); renderGrid(); closeSheet();
         } }, "確定"),
         el("button", { class: "rc-btn ghost", type: "button", onclick: closeSheet }, "取消"));
@@ -164,10 +179,16 @@
     if (selected) { place(i, selected); setSelected(null); return; }
     const cell = S.cells[i];
     sheet(S.qs[i], (b) => {
-      if (cell && cell.card) b.append(el("p", { class: "rc-info", text: `${cell.card.name}（${cell.card.num}）` }));
+      const cards = cardsOf(i);
+      cards.forEach((c, k) => b.append(el("button", { class: "rc-btn", type: "button", onclick: () => {
+        const n = cards.filter((_, j) => j !== k);
+        const note = (S.cells[i] && S.cells[i].note) || "";
+        S.cells[i] = n.length || note ? { cards: n, note } : null;
+        save(); renderGrid(); closeSheet();
+      } }, `移除 ${c.name}（${c.num}）`)));
       b.append(el("button", { class: "rc-btn", type: "button", onclick: () => { closeSheet(); editNote(i); } }, cell && cell.note ? "修改文字" : "加文字"));
       if (cell) b.append(el("button", { class: "rc-btn", type: "button", onclick: () => { S.cells[i] = null; save(); renderGrid(); closeSheet(); } }, "清空這格"));
-      if (!cell || !cell.card) b.append(el("p", { class: "rc-info", text: "要放卡：在下面點一張卡，再點這格；或直接把卡拖過來。" }));
+      if (cards.length < MAX_IN_CELL) b.append(el("p", { class: "rc-info", text: `要放卡：在下面點一張卡，再點這格；或直接把卡拖過來（一格最多 ${MAX_IN_CELL} 張）。` }));
       b.append(el("button", { class: "rc-btn ghost", type: "button", onclick: closeSheet }, "關閉"));
     });
   }
@@ -287,7 +308,7 @@
       ctx.fillStyle = "#111"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.font = `900 48px ${font}`;
       ctx.fillText(S.title, W / 2, titleH / 2 + 2);
-      const imgs = await Promise.all(S.cells.map((c) => (c && c.card ? cardImage(c.card) : null)));
+      const imgs = await Promise.all(S.cells.map((c) => (c ? Promise.all(c.cards.map(cardImage)) : [])));
       for (let i = 0; i < 25; i++) {
         const x = (i % cols) * cw, y = titleH + Math.floor(i / cols) * (qH + slotH);
         ctx.fillStyle = "#111";
@@ -297,22 +318,28 @@
         const cell = S.cells[i];
         if (!cell) continue;
         const note = cell.note || "";
-        ctx.font = `700 ${cell.card ? 20 : 30}px ${font}`;
-        const nl = note ? wrap(ctx, note, cw - 20).slice(0, cell.card ? 2 : 5) : [];
-        const lineH = cell.card ? 24 : 36;
+        const hasCard = cell.cards.length > 0;
+        ctx.font = `700 ${hasCard ? 20 : 30}px ${font}`;
+        const nl = note ? wrap(ctx, note, cw - 20).slice(0, hasCard ? 2 : 5) : [];
+        const lineH = hasCard ? 24 : 36;
         const noteH = nl.length * lineH + (nl.length ? 8 : 0);
-        const img = imgs[i];
-        if (img) {
-          const boxW = cw - 20, boxH = slotH - 16 - noteH;
-          const s = Math.min(boxW / img.width, boxH / img.height);
-          const w = img.width * s, h = img.height * s;
-          ctx.drawImage(img, x + (cw - w) / 2, y + qH + 8 + (boxH - h) / 2, w, h);
-        } else if (cell.card) {
-          ctx.font = `700 22px ${font}`;
-          wrap(ctx, cell.card.name, cw - 20).slice(0, 3).forEach((t, k) => ctx.fillText(t, x + cw / 2, y + qH + slotH / 2 - 20 + k * 26));
-        }
-        ctx.font = `700 ${cell.card ? 20 : 30}px ${font}`;
-        const top = cell.card ? y + qH + slotH - noteH : y + qH + (slotH - noteH) / 2;
+        // 一張置中；兩張左右並排
+        const n = cell.cards.length, gap = 8;
+        const boxW = (cw - 20 - gap * (n - 1)) / Math.max(n, 1), boxH = slotH - 16 - noteH;
+        cell.cards.forEach((card, k) => {
+          const bx = x + 10 + k * (boxW + gap), by = y + qH + 8;
+          const img = imgs[i][k];
+          if (img) {
+            const s = Math.min(boxW / img.width, boxH / img.height);
+            const w = img.width * s, h = img.height * s;
+            ctx.drawImage(img, bx + (boxW - w) / 2, by + (boxH - h) / 2, w, h);
+          } else {
+            ctx.font = `700 20px ${font}`;
+            wrap(ctx, card.name, boxW - 4).slice(0, 3).forEach((t, j) => ctx.fillText(t, bx + boxW / 2, by + boxH / 2 - 20 + j * 24));
+          }
+        });
+        ctx.font = `700 ${hasCard ? 20 : 30}px ${font}`;
+        const top = hasCard ? y + qH + slotH - noteH : y + qH + (slotH - noteH) / 2;
         nl.forEach((t, k) => ctx.fillText(t, x + cw / 2, top + lineH / 2 + k * lineH));
       }
       // 格線
